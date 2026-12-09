@@ -11,11 +11,12 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration::class, MutableClockConfiguration::class)
+@Import(TestcontainersConfiguration::class, MutableClockConfiguration::class, FakeAppleIdentityConfiguration::class)
 abstract class IntegrationTest {
     @Autowired
     protected lateinit var mockMvc: MockMvc
@@ -29,6 +30,9 @@ abstract class IntegrationTest {
     @Autowired
     protected lateinit var clock: MutableClock
 
+    @Autowired
+    protected lateinit var fakeApple: FakeAppleIdentity
+
     @BeforeEach
     fun cleanDatabase() {
         val tables =
@@ -40,7 +44,22 @@ abstract class IntegrationTest {
                 String::class.java,
             )
         if (tables.isNotEmpty()) jdbc.execute("truncate table ${tables.joinToString()} cascade")
+        fakeApple.reset()
         clock.set(DEFAULT_NOW)
+    }
+
+    protected fun createUser(
+        name: String? = "Demo",
+        appleSub: String = "apple-${UUID.randomUUID()}",
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update(
+            "insert into app_user (id, apple_sub, name, created_at, updated_at) values (?, ?, ?, now(), now())",
+            id,
+            appleSub,
+            name,
+        )
+        return id
     }
 
     companion object {
