@@ -18,8 +18,6 @@ Backend REST API server for Oneday. For the project overview, see [Oneday-client
 
 ## Architecture
 
-_Diagram: TODO_
-
 The iOS app signs in with Apple and sends the identity token to the server, which verifies it against Apple's public keys and issues an opaque session token. Every other request uses that token as a Bearer token and is handled in a layered domain package: `controller → service → repository / entity`. Domains talk to each other only through services and DTOs, and ArchUnit tests enforce these dependency rules.
 
 ## Technical Highlights
@@ -84,8 +82,6 @@ Oneday의 백엔드 REST API 서버입니다. 프로젝트 소개는 [Oneday-cli
 | 기타 | Sign in with Apple(`spring-security-oauth2-jose`), JUnit 5, Testcontainers, ArchUnit, ktlint(Spotless) |
 
 ## 아키텍처
-
-_다이어그램: TODO_
 
 iOS 앱이 Apple로 로그인해 받은 identity token을 서버에 보내면, 서버가 Apple 공개키로 검증하고 불투명 세션 토큰을 발급합니다. 이후 요청은 이 토큰을 Bearer로 보내고, 도메인별 패키지에서 `controller → service → repository / entity` 순서로 처리됩니다. 도메인 사이에는 service·DTO로만 접근하며, 이 의존 규칙은 ArchUnit 테스트로 지킵니다.
 
