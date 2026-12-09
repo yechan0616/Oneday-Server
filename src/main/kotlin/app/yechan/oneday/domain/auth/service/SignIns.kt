@@ -2,6 +2,7 @@ package app.yechan.oneday.domain.auth.service
 
 import app.yechan.oneday.domain.auth.client.AppleIdentityVerifier
 import app.yechan.oneday.domain.auth.dto.SessionResponse
+import app.yechan.oneday.domain.category.service.Categories
 import app.yechan.oneday.domain.user.service.Users
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
@@ -23,6 +24,7 @@ class AppleSignIn(
 @Service
 class SignIns(
     private val users: Users,
+    private val categories: Categories,
     private val sessions: UserSessions,
     private val transactions: TransactionTemplate,
 ) {
@@ -46,7 +48,7 @@ class SignIns(
         checkNotNull(
             transactions.execute {
                 val existing = users.findByAppleSub(appleSub)
-                val user = existing ?: users.register(appleSub, name)
+                val user = existing ?: users.register(appleSub, name).also { categories.createDefaults(it.id) }
                 val session = sessions.open(user.id)
                 SessionResponse(session.token, session.expiresAt, user, isNewUser = existing == null)
             },

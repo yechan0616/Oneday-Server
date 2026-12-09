@@ -43,6 +43,22 @@ class AuthApiTest : IntegrationTest() {
     }
 
     @Test
+    fun `처음 로그인할 때만 기본 카테고리를 만든다`() {
+        fakeApple.accept(token = "t1", sub = "apple-1", nonce = "n1")
+        fakeApple.accept(token = "t2", sub = "apple-1", nonce = "n2")
+
+        signIn("t1", "n1")
+        signIn("t2", "n2")
+
+        assertEquals(
+            mapOf("EXPENSE" to 13, "INCOME" to 6),
+            jdbc
+                .queryForList("select type, count(*) as n from category group by type order by type")
+                .associate { it["type"] as String to (it["n"] as Long).toInt() },
+        )
+    }
+
+    @Test
     fun `같은 Apple 계정으로 다시 로그인하면 같은 사용자이고 이름은 바꾸지 않는다`() {
         fakeApple.accept(token = "t1", sub = "apple-1", nonce = "n1")
         fakeApple.accept(token = "t2", sub = "apple-1", nonce = "n2")
