@@ -58,3 +58,7 @@ src/main/kotlin/app/yechan/oneday
 src/main/resources/db/migration   Flyway migrations
 deploy/                           Local Docker Compose
 ```
+
+## License
+
+[MIT](LICENSE)
