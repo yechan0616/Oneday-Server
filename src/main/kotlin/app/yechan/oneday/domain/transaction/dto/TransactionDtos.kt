@@ -38,6 +38,7 @@ data class TransactionResponse(
     val title: String?,
     val memo: String?,
     val category: TransactionCategory,
+    val subscriptionPaymentId: UUID?,
 ) {
     override fun toString() = "TransactionResponse(id=$id)"
 }

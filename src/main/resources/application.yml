@@ -75,3 +75,6 @@ app:
       jwks-uri: https://appleid.apple.com/auth/keys
     dev-sign-in:
       enabled: false
+  subscription:
+    billing:
+      max-backfill: 24

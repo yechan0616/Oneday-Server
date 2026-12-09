@@ -10,6 +10,7 @@ import app.yechan.oneday.domain.transaction.dto.TransactionResponse
 import app.yechan.oneday.domain.transaction.entity.Transaction
 import app.yechan.oneday.domain.transaction.entity.TransactionContent
 import app.yechan.oneday.domain.transaction.exception.TransactionErrorCode
+import app.yechan.oneday.domain.transaction.repository.PaymentLinks
 import app.yechan.oneday.domain.transaction.repository.TransactionRepository
 import app.yechan.oneday.global.common.response.PageResponse
 import app.yechan.oneday.global.common.time.seoulRange
@@ -30,6 +31,7 @@ import java.util.UUID
 class Transactions(
     private val transactions: TransactionRepository,
     private val categories: Categories,
+    private val paymentLinks: PaymentLinks,
     private val transactionTemplate: TransactionTemplate,
 ) {
     fun create(
@@ -74,7 +76,8 @@ class Transactions(
             )
         val found = transactions.findAll(Specification.allOf(filters), PageRequest.of(page, size, NEWEST))
         val byId = categories.find(userId, found.content.map { it.categoryId })
-        return PageResponse.of(found) { it.toResponse(checkNotNull(byId[it.categoryId])) }
+        val links = paymentLinks.paymentIds(found.content.map { it.id })
+        return PageResponse.of(found) { it.toResponse(checkNotNull(byId[it.categoryId]), links[it.id]) }
     }
 
     @Transactional(readOnly = true)
@@ -155,8 +158,19 @@ class Transactions(
 
     private fun <T : Any> inTransaction(block: () -> T?): T? = transactionTemplate.execute { block() }
 
-    private fun Transaction.toResponse(category: CategoryResponse) =
-        TransactionResponse(id, type, amount, occurredAt, title, memo, TransactionCategory.of(category))
+    private fun Transaction.toResponse(
+        category: CategoryResponse,
+        subscriptionPaymentId: UUID? = paymentLinks.paymentIds(listOf(id))[id],
+    ) = TransactionResponse(
+        id,
+        type,
+        amount,
+        occurredAt,
+        title,
+        memo,
+        TransactionCategory.of(category),
+        subscriptionPaymentId,
+    )
 
     private companion object {
         const val MAX_RANGE_DAYS = 366L
