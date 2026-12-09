@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @SpringBootTest
@@ -104,6 +105,57 @@ abstract class IntegrationTest {
             java.sql.Timestamp.from(occurredAt),
             title,
             categoryId,
+        )
+        return id
+    }
+
+    protected fun createSubscription(
+        userId: UUID,
+        categoryId: UUID,
+        name: String = "Netflix",
+        amount: Long = 17_000,
+        cycle: String = "MONTHLY",
+        billingDay: Int = 9,
+        startDate: LocalDate = LocalDate.of(2026, 1, 9),
+        autoPay: Boolean = false,
+        active: Boolean = true,
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update(
+            """
+            insert into subscription (id, user_id, category_id, name, amount, cycle, billing_day, start_date, auto_pay,
+                                      active, created_at, updated_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
+            """.trimIndent(),
+            id,
+            userId,
+            categoryId,
+            name,
+            amount,
+            cycle,
+            billingDay,
+            startDate,
+            autoPay,
+            active,
+        )
+        return id
+    }
+
+    protected fun createPayment(
+        subscriptionId: UUID,
+        billingDate: LocalDate,
+        amount: Long = 17_000,
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update(
+            """
+            insert into subscription_payment (id, subscription_id, billing_date, amount, created_at, updated_at)
+            values (?, ?, ?, ?, now(), now())
+            """.trimIndent(),
+            id,
+            subscriptionId,
+            billingDate,
+            amount,
         )
         return id
     }
