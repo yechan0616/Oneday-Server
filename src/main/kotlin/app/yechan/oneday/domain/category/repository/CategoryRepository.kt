@@ -1,7 +1,7 @@
 package app.yechan.oneday.domain.category.repository
 
+import app.yechan.oneday.domain.category.dto.CategoryType
 import app.yechan.oneday.domain.category.entity.Category
-import app.yechan.oneday.domain.category.entity.CategoryType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import java.util.UUID
@@ -17,6 +17,11 @@ interface CategoryRepository : JpaRepository<Category, UUID> {
     fun findAllByUserIdAndTypeOrderBySortOrderAscCreatedAtAsc(
         userId: UUID,
         type: CategoryType,
+    ): List<Category>
+
+    fun findAllByUserIdAndIdIn(
+        userId: UUID,
+        ids: Collection<UUID>,
     ): List<Category>
 
     fun countByUserId(userId: UUID): Long
