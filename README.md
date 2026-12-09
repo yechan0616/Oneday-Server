@@ -1,8 +1,110 @@
+[English](#english) | [한국어](#korean)
+
+<a id="english"></a>
+
 # Oneday-server
 
-개인 가계부 앱 Oneday(하루)의 API 서버입니다. 오늘 쓴 돈을 보고, 거래를 기록하고, 정기 구독과 월 예산을 관리하고, 월·연 통계를 봅니다.
-클라이언트(Expo 앱)는 [Oneday-client](https://github.com/yechan0616/Oneday-client)에 있습니다.
-팀 프로젝트(The-Toast/oneday_backend, 비공개)의 서버를 다시 설계해 만들었습니다. 원본에는 앱이 없었습니다.
+The API server for Oneday, a personal budgeting app for iOS.
+
+## About
+
+Oneday shows what you spent today, records transactions, manages recurring subscriptions and monthly budgets, and shows monthly and yearly stats. This server handles sign-in, data, and every calculation the app displays. It is a redesigned rebuild of the server from an earlier team project, which had no app. The client (Expo app) is [Oneday-client](https://github.com/yechan0616/Oneday-client).
+
+## Tech Stack
+
+| | |
+| --- | --- |
+| Language · Framework | Kotlin 2.3, Spring Boot 4.1, Java 25 |
+| Data | PostgreSQL 18, Spring Data JPA, JdbcTemplate (aggregation), Flyway |
+| Sign in | Sign in with Apple (identity token verified with Apple's public keys), server session tokens |
+| Security | Spring Security (Bearer tokens), `spring-security-oauth2-jose` |
+| Docs | springdoc-openapi |
+| Quality | JUnit 5, Testcontainers, ArchUnit, ktlint (Spotless), MockRestServiceServer |
+
+## Structure
+
+```
+app.yechan.oneday
+├── domain/
+│   ├── auth          Sign in with Apple, dev sign-in (local), sessions, sign-out
+│   ├── user          Profile, name, account deletion
+│   ├── category      Categories, default categories on first sign-in
+│   ├── transaction   Transactions, idempotency keys, period aggregation
+│   ├── subscription  Subscriptions, payment dates, payment backfill, mark paid / undo
+│   ├── budget        Monthly budgets, budget suggestions
+│   ├── stats         Monthly and yearly stats
+│   └── home          Today screen
+└── global/           Security, error handling (Problem Details), time (Asia/Seoul), shared entities and page responses
+```
+
+Each domain depends in one direction only: `controller → service → repository / entity`. ArchUnit tests enforce these rules: `global` doesn't know about `domain`, controllers don't touch repositories or entities directly, other domains are accessed only through services and DTOs, and there are no cycles between domains.
+Checks that would create a cycle, such as "is this category used by a transaction or subscription?" when deleting a category, are left to foreign keys (`on delete restrict`) instead of code.
+
+All APIs live under `/api/v1` and require a session token except sign-in (`POST /auth/apple`). All budgeting data is personal, so there are no public APIs.
+
+| API | Purpose |
+| --- | --- |
+| `/auth/apple`, `/auth/sign-out`, `/me` | Sign in, sign out, profile, name, account deletion |
+| `/home` | Today's spending and transactions, this month's totals, budget, suggestion |
+| `/categories` | Categories |
+| `/transactions` | Transactions (filter by period, category, type; paging; `Idempotency-Key`) |
+| `/subscriptions`, `/subscription-payments` | Subscriptions, that month's payments with mark paid / undo, summary |
+| `/budgets/{month}` | Monthly budget and progress, budget suggestion / accept / dismiss |
+| `/stats/months/{month}`, `/stats/years/{year}` | Monthly and yearly stats |
+
+## Changes from the Original
+
+| Original | Rebuild |
+| --- | --- |
+| Email/password + JWT (access, refresh), with a default `JWT_SECRET` in the config file | Sign in with Apple only, server session tokens (only hashes in the DB), no default secrets |
+| Amounts as `decimal(19,2)` (`12000.00`) | Integer won as `bigint` |
+| Stores a time zone per user but queries are fixed to Seoul; `to_char(occurred_at ...) = :yearMonth` can't use an index | One time zone (Asia/Seoul); periods queried as `[start, end)` ranges |
+| Soft delete on every table | Real deletes; account deletion cascades to everything |
+| `GET /categories` creates default categories; `GET /home` and suggestion reads save state | Reads only read; default categories are created once on first sign-in |
+| Subscription payments ignore the start date, and payments for a day the server was down at 03:00 are never created | Calculated from the start date; missing payments are filled on startup, daily, and when a subscription is edited |
+| Deleting a transaction created by a payment leaves the payment "paid" | Paid = has a linked transaction (`on delete set null`) |
+| Reusing an idempotency key with different content returns the old transaction | A content hash is stored; different content returns 422 |
+| A category with transactions can switch between expense and income | The type can't change; a transaction's type comes from its category |
+| Home's "last 7 days" is the last 7 days of the month | A screen based on today |
+| `{ success, data, error }` wrapper | DTOs returned as-is; failures use status codes + Problem Details |
+
+## Implementation Notes
+
+- **Sign in with Apple** — Checks the identity token's signature (Apple JWKS, refetched for an unknown `kid`), `iss`, `aud` (configured bundle IDs only), expiry, and `nonce` (SHA-256 of the raw value sent by the app). Apple is called outside the DB transaction, and the server returns 503 if it can't fetch the public keys. Tests verify the validator without the real Apple server, using tokens signed with a locally generated RSA key and a fake JWKS. If the same account signs in for the first time concurrently, the side that hits the unique constraint retries once.
+- **Sessions** — Issues opaque tokens (`od_` prefix) and stores only their SHA-256 in the DB. They expire after 30 days unused or 180 days total, and the last-used time is updated at most once every 5 minutes.
+- **Time** — Every "today" and "this month" is computed with `Clock` + Asia/Seoul. Conditions use the Seoul range converted to `Instant`, and conversion to a Seoul date happens only in select and group by, so the `(user_id, occurred_at)` index is used. Tests move the clock to check the 23:59/00:00 KST boundary, month boundaries, and session expiry.
+- **Idempotency keys** — `Idempotency-Key` is stored per user along with the SHA-256 of the normalized request. The same key with the same content returns the original transaction with 200; different content returns 422. If the same key arrives concurrently, the side that hits the unique constraint looks it up again in a new transaction.
+- **Subscription payment dates** — Monthly plans bill on the payment day each month (the last day if the month is shorter); yearly plans bill only in the start month; nothing before the start date counts. Payment rows use `insert ... on conflict do nothing`, so repeated runs give the same result, and each subscription gets its own transaction so one failure doesn't stop the rest. After a long downtime, at most the latest 24 payments per subscription are filled.
+- **Payments and transactions** — Marking a payment paid creates and links a transaction; undoing deletes it. The payment row is locked, so a double tap still makes only one transaction. Deleting that transaction from the transaction screen unlinks it through the foreign key and the payment goes back to unpaid.
+- **Budget suggestions** — If at least 2 of the last 3 months have spending, their average is rounded to the nearest ₩10,000 (same calculation as the original). Rounding to the won first would turn ₩14,999.5 into ₩20,000, so rounding happens only once. Suggestions are computed on read; only dismissals are saved.
+- **Ownership** — Every read, update, and delete includes the signed-in user as a condition. Another user's transactions, categories, subscriptions, and payments are treated as nonexistent (404), and each domain tests this.
+- **Error responses** — All errors are returned as RFC 9457 Problem Details with a fixed `code`, so the client picks its message by code.
+
+## Getting Started
+
+Requires Docker and JDK 25. There are no secrets (Apple verification uses public keys; the DB uses a local-only account).
+
+```bash
+./gradlew bootRun   # starts PostgreSQL from deploy/compose.local.yaml too (local profile)
+./gradlew check     # formatting, compiler warnings, tests, architecture rules
+```
+
+- The local profile loads sample data: a dev sign-in user (`POST /api/v1/auth/dev {"key":"demo"}`), default categories, 3 months of transactions, and 3 subscriptions (Netflix, YouTube Premium, iCloud+ with automatic payment). Payments are filled when the server starts.
+- Dev sign-in (`/auth/dev`) exists only in the local profile. Use it to check the app on a simulator without an Apple account.
+- Sign in with Apple is configured to accept the Expo Go bundle ID (`host.exp.Exponent`). If you build with a different bundle ID, add it to `app.auth.apple.audiences`.
+- After starting, the API spec is at http://localhost:8080/swagger-ui/index.html.
+
+---
+
+<a id="korean"></a>
+
+# Oneday-server
+
+iOS 개인 가계부 앱 Oneday(하루)의 API 서버입니다.
+
+## 소개
+
+Oneday는 오늘 쓴 돈을 보여 주고, 거래를 기록하고, 정기 구독과 월 예산을 관리하고, 월·연 통계를 보여 주는 앱입니다. 이 서버는 로그인과 데이터, 그리고 앱에 보이는 모든 계산을 맡습니다. 앱 없이 서버만 있던 이전 팀 프로젝트의 서버를 다시 설계해 만들었습니다. 클라이언트(Expo 앱)는 [Oneday-client](https://github.com/yechan0616/Oneday-client)에 있습니다.
 
 ## 기술 스택
 
@@ -84,6 +186,6 @@ Docker와 JDK 25가 필요합니다. 비밀값은 없습니다(Apple 검증은 �
 ```
 
 - local 프로필에는 예시 데이터가 들어갑니다: 개발 로그인 사용자(`POST /api/v1/auth/dev {"key":"demo"}`), 기본 카테고리, 지난 3개월치 거래, 구독 3개(Netflix, YouTube Premium, iCloud+ 자동 결제). 결제는 서버가 뜰 때 채워집니다.
-- 개발 로그인(`/auth/dev`)은 local 프로필에만 있습니다. Apple 계정이 없는 시뮬레이터·Android에서 앱을 확인할 때 씁니다.
+- 개발 로그인(`/auth/dev`)은 local 프로필에만 있습니다. Apple 계정이 없는 시뮬레이터에서 앱을 확인할 때 씁니다.
 - Apple 로그인은 Expo Go 번들 ID(`host.exp.Exponent`)를 받도록 설정되어 있습니다. 다른 번들 ID로 빌드하면 `app.auth.apple.audiences`에 추가합니다.
 - API 명세는 실행 후 http://localhost:8080/swagger-ui/index.html 에서 볼 수 있습니다.
