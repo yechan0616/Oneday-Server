@@ -1,0 +1,11 @@
+spring:
+  docker:
+    compose:
+      file: deploy/compose.local.yaml
+      lifecycle-management: start-only
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
