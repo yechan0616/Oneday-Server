@@ -20,15 +20,20 @@ class TransactionTotals(
         val amount: Long,
     )
 
+    class Sum(
+        val amount: Long,
+        val count: Int,
+    )
+
     fun byType(
         userId: UUID,
         range: OpenEndRange<Instant>,
-    ): Map<CategoryType, Long> =
+    ): Map<CategoryType, Sum> =
         jdbc
             .query(
-                "select type, sum(amount) from transaction where $IN_RANGE group by type",
+                "select type, sum(amount), count(*) from transaction where $IN_RANGE group by type",
                 params(userId, range),
-            ) { rs, _ -> CategoryType.valueOf(rs.getString(1)) to rs.getLong(2) }
+            ) { rs, _ -> CategoryType.valueOf(rs.getString(1)) to Sum(rs.getLong(2), rs.getInt(3)) }
             .toMap()
 
     fun byDay(

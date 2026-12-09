@@ -61,6 +61,8 @@ class CreatedTransaction(
 data class TypeTotals(
     val income: Long,
     val expense: Long,
+    val incomeCount: Int = 0,
+    val expenseCount: Int = 0,
 )
 
 data class DailyTotal(

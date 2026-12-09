@@ -30,7 +30,7 @@ class TransactionSummariesTest : IntegrationTest() {
         createTransaction(createUser(), createCategory(createUser()), 9_999, DEFAULT_NOW)
 
         assertEquals(
-            TypeTotals(income = 50_000, expense = 5_000),
+            TypeTotals(income = 50_000, expense = 5_000, incomeCount = 1, expenseCount = 2),
             summaries.totals(userId, YearMonth.of(2026, 12).seoulRange()),
         )
         assertEquals(TypeTotals(0, 0), summaries.totals(userId, YearMonth.of(2027, 2).seoulRange()))
