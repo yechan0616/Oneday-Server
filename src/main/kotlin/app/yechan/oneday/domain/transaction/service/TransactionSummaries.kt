@@ -26,7 +26,9 @@ class TransactionSummaries(
         range: OpenEndRange<Instant>,
     ): TypeTotals {
         val byType = totals.byType(userId, range)
-        return TypeTotals(byType[CategoryType.INCOME] ?: 0, byType[CategoryType.EXPENSE] ?: 0)
+        val income = byType[CategoryType.INCOME]
+        val expense = byType[CategoryType.EXPENSE]
+        return TypeTotals(income?.amount ?: 0, expense?.amount ?: 0, income?.count ?: 0, expense?.count ?: 0)
     }
 
     @Transactional(readOnly = true)
