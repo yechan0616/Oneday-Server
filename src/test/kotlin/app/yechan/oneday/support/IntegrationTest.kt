@@ -62,6 +62,29 @@ abstract class IntegrationTest {
         return id
     }
 
+    protected fun createCategory(
+        userId: UUID,
+        type: String = "EXPENSE",
+        name: String? = "Category-${UUID.randomUUID().toString().take(8)}",
+        key: String? = null,
+        sortOrder: Int = 0,
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update(
+            """
+            insert into category (id, user_id, type, default_key, name, sort_order, created_at, updated_at)
+            values (?, ?, ?, ?, ?, ?, now(), now())
+            """.trimIndent(),
+            id,
+            userId,
+            type,
+            key,
+            name,
+            sortOrder,
+        )
+        return id
+    }
+
     companion object {
         val DEFAULT_NOW: Instant = Instant.parse("2026-12-09T01:00:00Z")
     }

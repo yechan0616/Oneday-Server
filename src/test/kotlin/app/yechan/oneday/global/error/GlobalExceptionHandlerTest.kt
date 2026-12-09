@@ -46,15 +46,15 @@ class GlobalExceptionHandlerTest(
 
     @Test
     fun `제약 위반은 종류에 따라 400, 500 또는 409로 나뉜다`() {
-        mockMvc.get("/api/v1/probe/constraint?kind=CHECK").andExpect {
+        mockMvc.get("/api/v1/probe/constraint?kind=check").andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_INPUT") }
         }
-        mockMvc.get("/api/v1/probe/constraint?kind=NOT_NULL").andExpect {
+        mockMvc.get("/api/v1/probe/constraint?kind=not_null").andExpect {
             status { isInternalServerError() }
             jsonPath("$.code") { value("INTERNAL_ERROR") }
         }
-        listOf("UNIQUE", "FOREIGN_KEY", "OTHER").forEach { kind ->
+        listOf("unique", "foreign_key", "other").forEach { kind ->
             mockMvc.get("/api/v1/probe/constraint?kind=$kind").andExpect {
                 status { isConflict() }
                 jsonPath("$.code") { value("CONFLICT") }
@@ -97,6 +97,19 @@ class GlobalExceptionHandlerTest(
         mockMvc.get("/api/v1/probe/page?page=abc").andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_INPUT") }
+        }
+    }
+
+    @Test
+    fun `enum 쿼리 파라미터는 소문자 값으로 받고 모르는 값은 INVALID_INPUT`() {
+        mockMvc.get("/api/v1/probe/constraint?kind=foreign_key").andExpect {
+            status { isConflict() }
+        }
+        listOf("Check", "missing").forEach { kind ->
+            mockMvc.get("/api/v1/probe/constraint?kind=$kind").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+            }
         }
     }
 
