@@ -1,7 +1,7 @@
 package app.yechan.oneday.domain.category.entity
 
+import app.yechan.oneday.domain.category.dto.CategoryType
 import app.yechan.oneday.global.common.entity.BaseEntity
-import com.fasterxml.jackson.annotation.JsonValue
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -54,15 +54,6 @@ class Category private constructor(
             sortOrder: Int,
         ) = Category(userId, type, null, name, sortOrder)
     }
-}
-
-enum class CategoryType {
-    EXPENSE,
-    INCOME,
-    ;
-
-    @JsonValue
-    fun json(): String = name.lowercase()
 }
 
 @JvmInline

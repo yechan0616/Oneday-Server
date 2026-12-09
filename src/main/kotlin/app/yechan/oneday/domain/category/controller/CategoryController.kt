@@ -1,9 +1,9 @@
 package app.yechan.oneday.domain.category.controller
 
 import app.yechan.oneday.domain.category.dto.CategoryResponse
+import app.yechan.oneday.domain.category.dto.CategoryType
 import app.yechan.oneday.domain.category.dto.CreateCategoryRequest
 import app.yechan.oneday.domain.category.dto.UpdateCategoryRequest
-import app.yechan.oneday.domain.category.entity.CategoryType
 import app.yechan.oneday.domain.category.service.Categories
 import app.yechan.oneday.global.security.AuthenticatedUser
 import jakarta.validation.Valid

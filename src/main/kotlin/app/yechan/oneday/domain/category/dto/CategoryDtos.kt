@@ -1,6 +1,5 @@
 package app.yechan.oneday.domain.category.dto
 
-import app.yechan.oneday.domain.category.entity.CategoryType
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull

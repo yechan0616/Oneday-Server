@@ -12,6 +12,11 @@ fun Clock.todayInSeoul(): LocalDate = LocalDate.now(withZone(SEOUL))
 
 fun LocalDate.seoulRange(): OpenEndRange<Instant> = startInSeoul()..<plusDays(1).startInSeoul()
 
+fun seoulRange(
+    from: LocalDate,
+    toInclusive: LocalDate,
+): OpenEndRange<Instant> = from.startInSeoul()..<toInclusive.plusDays(1).startInSeoul()
+
 fun YearMonth.seoulRange(): OpenEndRange<Instant> = atDay(1).startInSeoul()..<plusMonths(1).atDay(1).startInSeoul()
 
 private fun LocalDate.startInSeoul(): Instant = atStartOfDay(SEOUL).toInstant()

@@ -1,9 +1,9 @@
 package app.yechan.oneday.domain.category.service
 
 import app.yechan.oneday.domain.category.dto.CategoryResponse
+import app.yechan.oneday.domain.category.dto.CategoryType
 import app.yechan.oneday.domain.category.entity.Category
 import app.yechan.oneday.domain.category.entity.CategoryName
-import app.yechan.oneday.domain.category.entity.CategoryType
 import app.yechan.oneday.domain.category.exception.CategoryErrorCode
 import app.yechan.oneday.domain.category.repository.CategoryRepository
 import app.yechan.oneday.global.error.BusinessException
@@ -38,6 +38,23 @@ class Categories(
             }
         return found.map { it.toResponse() }
     }
+
+    @Transactional(readOnly = true)
+    fun get(
+        userId: UUID,
+        id: UUID,
+    ): CategoryResponse = require(userId, id).toResponse()
+
+    @Transactional(readOnly = true)
+    fun find(
+        userId: UUID,
+        ids: Collection<UUID>,
+    ): Map<UUID, CategoryResponse> =
+        if (ids.isEmpty()) {
+            emptyMap()
+        } else {
+            categories.findAllByUserIdAndIdIn(userId, ids.toSet()).associate { it.id to it.toResponse() }
+        }
 
     @Transactional
     fun create(

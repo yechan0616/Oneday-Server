@@ -39,4 +39,12 @@ class SeoulTest {
         assertFalse(Instant.parse("2026-11-30T14:59:59Z") in range)
         assertTrue(Instant.parse("2026-11-30T15:00:00Z") in range)
     }
+
+    @Test
+    fun `날짜 구간 범위는 시작일 서울 0시부터 끝 날 다음 날 0시 전까지다`() {
+        val range = seoulRange(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 9))
+
+        assertEquals(Instant.parse("2026-11-30T15:00:00Z"), range.start)
+        assertEquals(Instant.parse("2026-12-09T15:00:00Z"), range.endExclusive)
+    }
 }

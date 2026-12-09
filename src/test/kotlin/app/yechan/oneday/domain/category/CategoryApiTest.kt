@@ -177,21 +177,16 @@ class CategoryApiTest : IntegrationTest() {
     }
 
     @Test
-    fun `다른 테이블이 참조하는 카테고리는 지울 수 없어 CATEGORY_IN_USE`() {
+    fun `거래가 있는 카테고리는 지울 수 없어 CATEGORY_IN_USE`() {
         val userId = createUser()
         val id = createCategory(userId)
-        jdbc.execute("create table category_probe_ref (category_id uuid not null references category (id))")
-        try {
-            jdbc.update("insert into category_probe_ref values (?)", id)
+        createTransaction(userId, id, 5_000, DEFAULT_NOW)
 
-            mockMvc.delete("/api/v1/categories/$id") { with(asUser(userId)) }.andExpect {
-                status { isConflict() }
-                jsonPath("$.code") { value("CATEGORY_IN_USE") }
-            }
-            assertEquals(1, jdbc.queryForObject("select count(*) from category", Int::class.java))
-        } finally {
-            jdbc.execute("drop table category_probe_ref")
+        mockMvc.delete("/api/v1/categories/$id") { with(asUser(userId)) }.andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("CATEGORY_IN_USE") }
         }
+        assertEquals(1, jdbc.queryForObject("select count(*) from category", Int::class.java))
     }
 
     @Test

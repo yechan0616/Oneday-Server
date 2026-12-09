@@ -85,6 +85,29 @@ abstract class IntegrationTest {
         return id
     }
 
+    protected fun createTransaction(
+        userId: UUID,
+        categoryId: UUID,
+        amount: Long,
+        occurredAt: Instant,
+        title: String? = null,
+    ): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update(
+            """
+            insert into transaction (id, user_id, category_id, type, amount, occurred_at, title, created_at, updated_at)
+            select ?, ?, c.id, c.type, ?, ?, ?, now(), now() from category c where c.id = ?
+            """.trimIndent(),
+            id,
+            userId,
+            amount,
+            java.sql.Timestamp.from(occurredAt),
+            title,
+            categoryId,
+        )
+        return id
+    }
+
     companion object {
         val DEFAULT_NOW: Instant = Instant.parse("2026-12-09T01:00:00Z")
     }

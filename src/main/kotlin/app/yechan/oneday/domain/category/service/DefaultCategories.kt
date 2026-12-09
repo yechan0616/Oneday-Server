@@ -1,6 +1,6 @@
 package app.yechan.oneday.domain.category.service
 
-import app.yechan.oneday.domain.category.entity.CategoryType
+import app.yechan.oneday.domain.category.dto.CategoryType
 
 // The app translates these keys; keep them in sync with the client's category name dictionary.
 object DefaultCategories {
