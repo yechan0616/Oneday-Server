@@ -64,3 +64,14 @@ management:
   endpoint:
     health:
       show-details: never
+
+app:
+  auth:
+    session:
+      idle-timeout: 30d
+      absolute-timeout: 180d
+    apple:
+      audiences: host.exp.Exponent
+      jwks-uri: https://appleid.apple.com/auth/keys
+    dev-sign-in:
+      enabled: false
